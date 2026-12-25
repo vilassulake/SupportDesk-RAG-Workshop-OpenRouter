@@ -212,7 +212,9 @@ print("PART 2: Computing Similarity Scores")
 print("="*80)
 
 # Create a search query - this is what a user might type
-query = "Users can't login after changing password"
+# query = "Users can't login after changing password"
+query = "Database is running very slowly"
+
 print(f"\nSearch Query: '{query}'")
 
 # -----------------------------------------------------------------------------
@@ -279,7 +281,8 @@ print("PART 3: Finding Most Similar Tickets")
 print("="*80)
 
 # Get top-5 most similar tickets
-top_k = 5
+#top_k = 5
+top_k = 10
 
 # np.argsort() returns indices that would sort the array (ascending)
 # [::-1] reverses to get descending order (highest similarity first)
@@ -292,6 +295,12 @@ print("-" * 80)
 for rank, idx in enumerate(top_indices, 1):
     ticket = tickets[idx]
     score = similarities[idx]
+
+    # Assignment: Add a threshold filter to skip low-similarity results
+    # ADD THIS LINE: Skip results below threshold
+    if score < 0.5:
+        continue
+
     
     print(f"\n#{rank} - Similarity: {score:.4f}")
     print(f"Ticket ID: {ticket['ticket_id']}")
@@ -445,6 +454,24 @@ for test_query in test_queries:
     print(f"  → Best match: {tickets[top_idx]['title']}")
     print(f"  → Similarity: {sims[top_idx]:.4f}")
 
+# Compare two queries
+query1 = "Login authentication failed"
+query2 = "Slow database performance"
+
+print("\n" + "="*80)
+print("COMPARING TWO QUERIES")
+print("="*80)
+
+for q in [query1, query2]:
+    response = client.embeddings.create(input=[q], model=embedding_model)
+    q_emb = np.array([response.data[0].embedding])
+    sims = cosine_similarity(q_emb, embeddings)[0]
+    top_idx = np.argmax(sims)
+    
+    print(f"\nQuery: '{q}'")
+    print(f"  Best match: {tickets[top_idx]['title']}")
+    print(f"  Score: {sims[top_idx]:.4f}")
+
 # ============================================================================
 # SUMMARY
 # ============================================================================
@@ -478,3 +505,38 @@ Query → [Embed] → [Search] → Top Documents → [LLM] → Answer
 
 NEXT: Module 2 - Chunking & Vector Stores
 """)
+
+# Exercise 5: Test Semantic Understanding (Medium)
+import numpy as np
+import os
+from openai import OpenAI
+from sklearn.metrics.pairwise import cosine_similarity
+from dotenv import load_dotenv
+
+load_dotenv()
+client = OpenAI(api_key=os.getenv('OPENROUTER_API_KEY'), base_url="https://openrouter.ai/api/v1")
+model = 'openai/text-embedding-3-small'
+
+# These mean the SAME thing but use DIFFERENT words
+texts = [
+    "User authentication failed",      # Original
+    "Login credentials rejected",       # Same meaning, different words
+    "Cannot sign in to account",        # Same meaning, different words
+    "Database connection timeout",      # DIFFERENT topic
+]
+
+# Generate embeddings
+response = client.embeddings.create(input=texts, model=model)
+embeddings = np.array([data.embedding for data in response.data])
+
+# Calculate all pairwise similarities
+similarity_matrix = cosine_similarity(embeddings)
+
+# Print results
+print("Similarity Matrix:")
+print("-" * 50)
+for i, text1 in enumerate(texts):
+    for j, text2 in enumerate(texts):
+        if i < j:  # Only print upper triangle
+            sim = similarity_matrix[i][j]
+            print(f"{sim:.3f}  '{text1[:30]}...' vs '{text2[:30]}...'")
